@@ -1,0 +1,33 @@
+########################################################
+# PROMETHEUS HELM VALUES - Cost Optimized for Practice
+########################################################
+
+# COST SAVING: Disable persistent volumes (no EBS charges)
+server:
+  persistentVolume:
+    enabled: false
+  # COST SAVING: Short retention = less memory/storage
+  retention: "6h"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      cpu: 200m
+      memory: 512Mi
+
+# COST SAVING: Disable alertmanager (not needed for practice)
+alertmanager:
+  enabled: false
+
+# COST SAVING: Disable Pushgateway
+pushgateway:
+  enabled: false
+
+# COST SAVING: Keep node-exporter (needed for metrics)
+nodeExporter:
+  enabled: true
+
+# COST SAVING: Keep kube-state-metrics
+kube-state-metrics:
+  enabled: true

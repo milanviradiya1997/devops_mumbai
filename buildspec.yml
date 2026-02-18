@@ -1,0 +1,47 @@
+########################################################
+# BUILDSPEC.YML - AWS CodeBuild
+# Mumbai region | Builds Docker image, pushes to ECR, deploys to EKS
+########################################################
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 18
+    commands:
+      - echo Installing kubectl...
+      - curl -LO "https://dl.k8s.io/release/v1.28.0/bin/linux/amd64/kubectl"
+      - chmod +x kubectl && mv kubectl /usr/local/bin/
+
+  pre_build:
+    commands:
+      - echo Logging in to Amazon ECR in Mumbai...
+      - aws ecr get-login-password --region ap-south-1 | docker login --username AWS --password-stdin $ECR_REPO_URL
+      - IMAGE_TAG=$(echo $CODEBUILD_RESOLVED_SOURCE_VERSION | cut -c 1-7)
+      - echo Image tag is $IMAGE_TAG
+      - echo Configuring kubectl for EKS Mumbai...
+      - aws eks update-kubeconfig --region ap-south-1 --name $CLUSTER_NAME
+
+  build:
+    commands:
+      - echo Build started at $(date)
+      - cd app
+      - docker build -t $ECR_REPO_URL:$IMAGE_TAG .
+      - docker tag $ECR_REPO_URL:$IMAGE_TAG $ECR_REPO_URL:latest
+      - echo Build complete
+
+  post_build:
+    commands:
+      - echo Pushing image to ECR Mumbai...
+      - docker push $ECR_REPO_URL:$IMAGE_TAG
+      - docker push $ECR_REPO_URL:latest
+      - echo Deploying to EKS Mumbai cluster...
+      - cd ../k8s
+      - sed -i "s|REPLACE_WITH_ECR_URL|$ECR_REPO_URL|g" deployment.yaml
+      - kubectl apply -f deployment.yaml
+      - kubectl apply -f service.yaml
+      - kubectl set image deployment/devops-app devops-app=$ECR_REPO_URL:$IMAGE_TAG
+      - kubectl rollout status deployment/devops-app --timeout=120s
+      - echo Deployment successful!
+      - kubectl get pods
+      - kubectl get svc devops-app-service

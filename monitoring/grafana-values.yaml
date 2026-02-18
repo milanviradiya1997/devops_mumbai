@@ -1,0 +1,58 @@
+########################################################
+# GRAFANA HELM VALUES - Cost Optimized for Practice
+########################################################
+
+# COST SAVING: No persistent volume
+persistence:
+  enabled: false
+
+# Expose via LoadBalancer (can change to NodePort to avoid NLB cost)
+service:
+  type: LoadBalancer
+  port: 80
+
+# Pre-configure Prometheus datasource
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        url: http://prometheus-server.monitoring.svc.cluster.local
+        access: proxy
+        isDefault: true
+
+# Pre-load useful dashboards
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: default
+        folder: ""
+        type: file
+        disableDeletion: false
+        options:
+          path: /var/lib/grafana/dashboards/default
+
+# Import community dashboards (by ID from grafana.com)
+dashboards:
+  default:
+    kubernetes-cluster:
+      gnetId: 7249 # Kubernetes Cluster dashboard
+      revision: 1
+      datasource: Prometheus
+    node-exporter:
+      gnetId: 1860 # Node Exporter Full dashboard
+      revision: 31
+      datasource: Prometheus
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi
+
+# Admin password (change this!)
+adminPassword: "DevOps@Mumbai2024"

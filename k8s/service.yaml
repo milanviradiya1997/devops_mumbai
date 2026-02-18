@@ -1,0 +1,46 @@
+########################################################
+# SERVICE - LoadBalancer (AWS NLB)
+########################################################
+apiVersion: v1
+kind: Service
+metadata:
+  name: devops-app-service
+  namespace: default
+  annotations:
+    # Use NLB instead of CLB - better performance, same price
+    service.beta.kubernetes.io/aws-load-balancer-type: "nlb"
+    # COST SAVING: Internal LB (no data transfer charges from outside)
+    # Change to "internet-facing" when you want public access
+    service.beta.kubernetes.io/aws-load-balancer-scheme: "internet-facing"
+spec:
+  type: LoadBalancer
+  selector:
+    app: devops-app
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 3000
+
+---
+########################################################
+# HPA - Auto-scale based on CPU (avoid over-provisioning)
+########################################################
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: devops-app-hpa
+  namespace: default
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: devops-app
+  minReplicas: 1 # COST SAVING: Scale down to 1 when idle
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
